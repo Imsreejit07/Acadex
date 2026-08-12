@@ -13,7 +13,7 @@ import {
 export default function SemesterPage() {
   const { 
     onboarding, subjects, lectures, setOnboarding,
-    activeTimetableEntries,
+    activeTimetableEntries, applyNewTimetableVersion, swapTimetableSlots,
     holidays, setHolidays,
     extraClasses, setExtraClasses,
     rescheduledClasses, setRescheduledClasses,
@@ -153,17 +153,18 @@ export default function SemesterPage() {
     }
 
     if (rcMode === 'PERMANENT') {
-      // Permanent reschedule updates the master timetable entry
-      if (selectedOpt.entryIdx === undefined || !onboarding.timetableEntries) {
+      // Permanent reschedule updates the master timetable entry starting from tomorrow
+      const entries = activeTimetableEntries || onboarding.timetableEntries || [];
+      if (selectedOpt.entryIdx === undefined || !entries[selectedOpt.entryIdx]) {
         toast.error('Permanent reschedule can only be applied to master timetable slots');
         return;
       }
 
-      const targetEntry = onboarding.timetableEntries[selectedOpt.entryIdx];
+      const targetEntry = entries[selectedOpt.entryIdx];
       const newDay = rcNewDate ? new Date(rcNewDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase() : targetEntry.day;
 
       // Conflict check
-      const conflict = (onboarding.timetableEntries || []).some((e, idx) => {
+      const conflict = entries.some((e, idx) => {
         if (idx === selectedOpt.entryIdx) return false;
         if (e.day.toUpperCase() !== newDay.toUpperCase()) return false;
         return rcNewStartTime < e.endTime && rcNewEndTime > e.startTime;
@@ -174,7 +175,7 @@ export default function SemesterPage() {
         return;
       }
 
-      const updatedEntries = [...onboarding.timetableEntries];
+      const updatedEntries = [...entries];
       updatedEntries[selectedOpt.entryIdx] = {
         ...targetEntry,
         day: newDay,
@@ -182,8 +183,8 @@ export default function SemesterPage() {
         endTime: rcNewEndTime,
       };
 
-      setOnboarding({ ...onboarding, timetableEntries: updatedEntries });
-      toast.success(`Master Timetable Updated! ${targetEntry.subjectName} permanently moved to ${newDay} (${rcNewStartTime} - ${rcNewEndTime}).`);
+      applyNewTimetableVersion(updatedEntries);
+      toast.success(`Master Timetable Updated (Effective Tomorrow)! ${targetEntry.subjectName} permanently moved to ${newDay} (${rcNewStartTime} - ${rcNewEndTime}).`);
       setRcReason('');
       return;
     }
@@ -225,7 +226,7 @@ export default function SemesterPage() {
       return;
     }
 
-    const entries = onboarding.timetableEntries || [];
+    const entries = activeTimetableEntries || onboarding.timetableEntries || [];
     const slotA = entries[idxA];
     const slotB = entries[idxB];
 
@@ -234,24 +235,8 @@ export default function SemesterPage() {
       return;
     }
 
-    const updatedEntries = [...entries];
-    // Swap day, startTime, and endTime
-    updatedEntries[idxA] = {
-      ...slotA,
-      day: slotB.day,
-      startTime: slotB.startTime,
-      endTime: slotB.endTime,
-    };
-
-    updatedEntries[idxB] = {
-      ...slotB,
-      day: slotA.day,
-      startTime: slotA.startTime,
-      endTime: slotA.endTime,
-    };
-
-    setOnboarding({ ...onboarding, timetableEntries: updatedEntries });
-    toast.success(`Master Timetable Swapped! ${slotA.subjectName} (${slotB.day} ${slotB.startTime}) ↔ ${slotB.subjectName} (${slotA.day} ${slotA.startTime}).`);
+    swapTimetableSlots(idxA, idxB);
+    toast.success(`Master Timetable Swapped (Effective Tomorrow)! ${slotA.subjectName} (${slotB.day} ${slotB.startTime}) ↔ ${slotB.subjectName} (${slotA.day} ${slotA.startTime}).`);
     setSwapSlotAIdx('');
     setSwapSlotBIdx('');
   };

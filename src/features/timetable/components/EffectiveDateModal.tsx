@@ -53,11 +53,14 @@ export default function EffectiveDateModal({
   // Calculate which version would be affected / closed
   const currentActiveVersion = currentVersions.find(v => v.status === 'ACTIVE' && v.effectiveUntil === null);
 
-  // Validate: effective date must not be before the latest version's effectiveFrom
+  // Validate: effective date must be from tomorrow onward for revisions (or match active version if active version starts tomorrow)
   useEffect(() => {
     if (!latestVersion) { setError(''); return; }
-    if (selectedDate <= latestVersion.effectiveFrom) {
-      setError(`Effective date must be after Version ${latestVersion.versionNumber}'s start date (${formatDisplayDate(latestVersion.effectiveFrom)}).`);
+    const minAllowed = tomorrowStr();
+    if (selectedDate < minAllowed && selectedDate < latestVersion.effectiveFrom) {
+      setError(`Effective date must be from tomorrow (${formatDisplayDate(minAllowed)}) onward to protect historical logs.`);
+    } else if (selectedDate < latestVersion.effectiveFrom) {
+      setError(`Effective date cannot be prior to Version ${latestVersion.versionNumber}'s start date (${formatDisplayDate(latestVersion.effectiveFrom)}).`);
     } else {
       setError('');
     }

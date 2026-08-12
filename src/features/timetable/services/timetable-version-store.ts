@@ -55,11 +55,25 @@ export function getEntriesForDate(
 
 // ─── Version Creation ─────────────────────────────────────────────────────────
 
+export function getTomorrowDateString(from = new Date()): string {
+  const d = new Date(from);
+  d.setDate(d.getDate() + 1);
+  return formatDate(d);
+}
+
+export function getTodayDateString(from = new Date()): string {
+  return formatDate(from);
+}
+
 /**
  * Creates a new timetable version starting from `effectiveFrom`.
  *
  * The previous ACTIVE version is automatically closed: its effectiveUntil
  * is set to one day before the new version's effectiveFrom.
+ *
+ * If the current active version already has `effectiveFrom >= effectiveFrom`
+ * (e.g. edited multiple times today for tomorrow), its entries are updated in-place
+ * to prevent invalid empty/overlapping date ranges.
  *
  * Returns a new sorted array of versions (does NOT mutate the input).
  */
@@ -68,10 +82,25 @@ export function createNewVersion(
   entries: TimetableEntry[],
   effectiveFrom: string
 ): TimetableVersion[] {
-  const newVersionNumber = versions.length > 0
-    ? Math.max(...versions.map(v => v.versionNumber)) + 1
-    : 1;
+  if (!versions || versions.length === 0) {
+    const version1: TimetableVersion = {
+      id: generateVersionId(),
+      versionNumber: 1,
+      effectiveFrom,
+      effectiveUntil: null,
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+      entries,
+    };
+    return [version1];
+  }
 
+  const activeVersion = getActiveVersion(versions);
+  if (activeVersion && activeVersion.effectiveFrom >= effectiveFrom) {
+    return versions.map(v => (v.id === activeVersion.id ? { ...v, entries } : v));
+  }
+
+  const newVersionNumber = Math.max(...versions.map(v => v.versionNumber)) + 1;
   const effectiveUntilPrevious = subtractOneDay(effectiveFrom);
 
   // Close the currently-active version

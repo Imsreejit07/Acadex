@@ -16,6 +16,7 @@ import {
   createNewVersion as createNewVersionUtil,
   getActiveVersion,
   validateVersionIntegrity,
+  getTomorrowDateString,
 } from '@/features/timetable/services/timetable-version-store';
 
 export type ComponentType = 'THEORY' | 'LAB' | 'TUTORIAL' | 'WORKSHOP' | 'SEMINAR' | 'OTHER';
@@ -799,11 +800,11 @@ export function useAttendanceStore() {
     },
 
     /**
-     * Creates a new timetable version effective from `effectiveFrom`.
+     * Creates a new timetable version effective from `effectiveFrom` (defaults to tomorrow).
      * The previous active version is automatically closed one day before.
      * Existing lecture history is NEVER modified.
      */
-    applyNewTimetableVersion(entries: TimetableEntry[], effectiveFrom: string) {
+    applyNewTimetableVersion(entries: TimetableEntry[], effectiveFrom = getTomorrowDateString()) {
       const currentVersions = parsed.onboarding.timetableVersions || [];
       const updatedVersions = createNewVersionUtil(currentVersions, entries, effectiveFrom);
       const warnings = validateVersionIntegrity(updatedVersions);
@@ -814,6 +815,61 @@ export function useAttendanceStore() {
         ...parsed.onboarding,
         timetableVersions: updatedVersions,
       });
+    },
+
+    /**
+     * Adds a new timetable slot starting from effectiveFrom (defaults to tomorrow).
+     */
+    addTimetableSlot(slot: TimetableEntry, effectiveFrom = getTomorrowDateString()) {
+      const currentEntries = activeVersionEntries ? [...activeVersionEntries] : [];
+      const newEntries = [...currentEntries, slot];
+      this.applyNewTimetableVersion(newEntries, effectiveFrom);
+    },
+
+    /**
+     * Updates an existing timetable slot at index starting from effectiveFrom (defaults to tomorrow).
+     */
+    updateTimetableSlot(index: number, updatedSlot: TimetableEntry, effectiveFrom = getTomorrowDateString()) {
+      const currentEntries = activeVersionEntries ? [...activeVersionEntries] : [];
+      if (index >= 0 && index < currentEntries.length) {
+        currentEntries[index] = updatedSlot;
+        this.applyNewTimetableVersion(currentEntries, effectiveFrom);
+      }
+    },
+
+    /**
+     * Removes a timetable slot at index starting from effectiveFrom (defaults to tomorrow).
+     */
+    removeTimetableSlot(index: number, effectiveFrom = getTomorrowDateString()) {
+      const currentEntries = activeVersionEntries ? [...activeVersionEntries] : [];
+      if (index >= 0 && index < currentEntries.length) {
+        currentEntries.splice(index, 1);
+        this.applyNewTimetableVersion(currentEntries, effectiveFrom);
+      }
+    },
+
+    /**
+     * Swaps two timetable slots by index starting from effectiveFrom (defaults to tomorrow).
+     */
+    swapTimetableSlots(indexA: number, indexB: number, effectiveFrom = getTomorrowDateString()) {
+      const currentEntries = activeVersionEntries ? [...activeVersionEntries] : [];
+      if (indexA >= 0 && indexA < currentEntries.length && indexB >= 0 && indexB < currentEntries.length) {
+        const slotA = currentEntries[indexA];
+        const slotB = currentEntries[indexB];
+        currentEntries[indexA] = {
+          ...slotA,
+          day: slotB.day,
+          startTime: slotB.startTime,
+          endTime: slotB.endTime,
+        };
+        currentEntries[indexB] = {
+          ...slotB,
+          day: slotA.day,
+          startTime: slotA.startTime,
+          endTime: slotA.endTime,
+        };
+        this.applyNewTimetableVersion(currentEntries, effectiveFrom);
+      }
     },
 
     /**
