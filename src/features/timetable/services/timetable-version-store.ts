@@ -276,6 +276,7 @@ export function parseVersionedLectureId(id: string): {
  * Returns the currently ACTIVE version (status === 'ACTIVE' and effectiveUntil === null).
  */
 export function getActiveVersion(versions: TimetableVersion[]): TimetableVersion | null {
+  if (!versions || versions.length === 0) return null;
   return versions.find(v => v.status === 'ACTIVE' && v.effectiveUntil === null) ?? null;
 }
 

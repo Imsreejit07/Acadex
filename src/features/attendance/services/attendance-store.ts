@@ -492,10 +492,22 @@ export function getLectures(
     let activeVersionId: string | null = null;
     if (hasVersions) {
       const version = resolveVersionForDate(versions!, dateString);
-      dateEntries = version ? version.entries : [];
-      activeVersionId = version ? version.id : null;
+      if (version) {
+        dateEntries = version.entries;
+        activeVersionId = version.id;
+      } else {
+        // Fallback: If date is before Version 1's effectiveFrom (e.g. effectiveFrom was set to today or onboarding date),
+        // fallback to the earliest version (Version 1) so past semester history is generated
+        const sorted = [...versions!].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+        const earliest = sorted[0];
+        if (earliest && dateString <= (earliest.effectiveUntil ?? '9999-12-31')) {
+          dateEntries = earliest.entries;
+          activeVersionId = earliest.id;
+        } else {
+          dateEntries = [];
+        }
+      }
     } else {
-      // Legacy flat path — no version ID in the lecture ID
       dateEntries = onboarding.timetableEntries || [];
     }
 
