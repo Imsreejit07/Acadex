@@ -158,7 +158,12 @@ export default function AnalyticsPage() {
   const totalHolidayDays = useMemo(() => holidays.filter(h => h.type === 'GLOBAL' || h.type === 'SINGLE_DAY').length, [holidays]);
   const subjectHolidaysCount = useMemo(() => holidays.filter(h => h.type === 'SUBJECT').length, [holidays]);
 
-  const hasSubjects = (onboarding.subjects?.length ?? 0) > 0 || (onboarding.timetableEntries?.length ?? 0) > 0 || subjectSummaries.length > 0;
+  const hasSubjects =
+    (onboarding.subjects?.length ?? 0) > 0 ||
+    (onboarding.timetableEntries?.length ?? 0) > 0 ||
+    (onboarding.timetableVersions?.length ?? 0) > 0 ||
+    subjectSummaries.length > 0 ||
+    lectures.length > 0;
 
   // Render Skeleton layout until client mount completes
   if (!mounted || !isHydrated) {

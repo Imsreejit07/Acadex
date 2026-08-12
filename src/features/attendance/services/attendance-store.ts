@@ -357,6 +357,14 @@ if (typeof window !== 'undefined') {
         }
       }
 
+      // 3. Ensure timetableEntries is kept in sync with active version for backward compatibility
+      if (parsed.timetableVersions && parsed.timetableVersions.length > 0 && (!parsed.timetableEntries || parsed.timetableEntries.length === 0)) {
+        const todayStr = formatDate(new Date());
+        const active = resolveVersionForDate(parsed.timetableVersions, todayStr);
+        parsed.timetableEntries = active ? active.entries : (parsed.timetableVersions[parsed.timetableVersions.length - 1]?.entries || []);
+        changed = true;
+      }
+
       if (changed) {
         window.localStorage.setItem(ONBOARDING_KEY, JSON.stringify(parsed));
       }
@@ -368,11 +376,22 @@ if (typeof window !== 'undefined') {
 
 function getSnapshot() {
   const saved = readJson<OnboardingData>(ONBOARDING_KEY, {});
+  const versions = saved.timetableVersions || [];
+  const activeEntries = (() => {
+    if (versions.length > 0) {
+      const todayStr = formatDate(new Date());
+      const active = resolveVersionForDate(versions, todayStr);
+      return active ? active.entries : (versions[versions.length - 1]?.entries || []);
+    }
+    return saved.timetableEntries || [];
+  })();
+
   let onboarding: OnboardingData = {
     ...defaultData,
     ...saved,
     subjects: saved.subjects?.length ? saved.subjects : defaultData.subjects,
-    timetableEntries: saved.timetableEntries?.length ? saved.timetableEntries : defaultData.timetableEntries,
+    timetableEntries: saved.timetableEntries?.length ? saved.timetableEntries : activeEntries,
+    timetableVersions: versions,
   };
 
   let overrides = readJson<AttendanceOverride[]>(ATTENDANCE_KEY, []);
@@ -632,16 +651,22 @@ export function useAttendanceStore() {
 
   const isBeforeStartDate = Boolean(parsed.onboarding.startDate) && dateOnly(formatDate(new Date())) < dateOnly(parsed.onboarding.startDate || '');
 
+  const allFallbackEntries = (() => {
+    const fromVersions = (parsed.onboarding.timetableVersions || []).flatMap(v => v.entries);
+    if (fromVersions.length > 0) return fromVersions;
+    return parsed.onboarding.timetableEntries || [];
+  })();
+
   const rawSubjects: SubjectConfig[] = (parsed.onboarding.subjects && parsed.onboarding.subjects.length > 0)
     ? parsed.onboarding.subjects
-    : Array.from(new Set((parsed.onboarding.timetableEntries || []).map(e => e.subjectName).filter(Boolean))).map((name, idx) => ({
+    : Array.from(new Set(allFallbackEntries.map(e => e.subjectName).filter(Boolean))).map((name, idx) => ({
         id: `auto_${idx}_${name}`,
         name,
         code: name.length <= 6 ? name.toUpperCase() : name.slice(0, 6).toUpperCase(),
         faculty: '',
         credits: 3,
         color: '#0ea5e9',
-        hasLab: (parsed.onboarding.timetableEntries || []).some(e => e.subjectName === name && e.componentType === 'LAB'),
+        hasLab: allFallbackEntries.some(e => e.subjectName === name && e.componentType === 'LAB'),
         theoryTarget: 75,
         labTarget: 75,
         manualAttendedAdjustment: 0,

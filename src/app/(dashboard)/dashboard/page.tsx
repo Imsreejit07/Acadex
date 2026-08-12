@@ -212,7 +212,12 @@ export default function DashboardPage() {
     [events]
   );
 
-  const hasSubjectsOrTimetable = (onboarding.subjects?.length ?? 0) > 0 || (onboarding.timetableEntries?.length ?? 0) > 0 || subjectSummaries.length > 0;
+  const hasSubjectsOrTimetable =
+    (onboarding.subjects?.length ?? 0) > 0 ||
+    (onboarding.timetableEntries?.length ?? 0) > 0 ||
+    (onboarding.timetableVersions?.length ?? 0) > 0 ||
+    subjectSummaries.length > 0 ||
+    lectures.length > 0;
 
   if (!mounted || !isHydrated) {
     return (
