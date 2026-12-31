@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { supabase, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { getURL } from '@/shared/lib/url-resolver';
 import { toast, Toaster } from 'sonner';
-import { Loader2, GraduationCap, MailCheck } from 'lucide-react';
+import { Loader2, MailCheck } from 'lucide-react';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -132,9 +132,14 @@ export default function SignupPage() {
 
       <div className="w-full max-w-sm space-y-6 bg-card p-8 rounded-2xl border border-border shadow-md">
         <div className="text-center space-y-2">
-          <div className="w-10 h-10 rounded-xl bg-secondary border border-border flex items-center justify-center mx-auto">
-            <GraduationCap className="text-foreground" size={20} />
-          </div>
+          <img
+            src="/icons/acadex-logo.png"
+            alt="Acadex Logo"
+            width={44}
+            height={44}
+            referrerPolicy="no-referrer"
+            className="w-11 h-11 rounded-xl object-cover mx-auto border border-border/60"
+          />
           <h1 className="text-2xl font-bold text-foreground tracking-tight">
             Acadex
           </h1>

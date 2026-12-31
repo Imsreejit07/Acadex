@@ -18,10 +18,26 @@ export const metadata: Metadata = {
   title: "Acadex - Academic Management Platform",
   description: "Advanced attendance analyzer and automated scheduler",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icons/icon-192x192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-512x512.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
     title: "Acadex",
+  },
+  openGraph: {
+    title: "Acadex - Academic Management Platform",
+    description: "Advanced attendance analyzer and automated scheduler",
+    images: ["/icons/icon-512x512.png"],
   },
 };
 
@@ -30,7 +46,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#000000",
+  themeColor: "#080c15",
 };
 
 export default function RootLayout({
@@ -44,9 +60,6 @@ export default function RootLayout({
       className={`${outfit.variable} ${jetbrainsMono.variable} antialiased dark`}
       suppressHydrationWarning
     >
-      <head>
-        <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
-      </head>
       <body className="min-h-screen flex flex-col bg-background text-foreground">
         {children}
       </body>
