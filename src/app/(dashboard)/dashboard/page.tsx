@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { 
   AlertTriangle, CheckCircle, XCircle, Clock, Sparkles, 
   CalendarDays, BookOpen, AlertCircle, Award, Hourglass, Calendar, 
-  ArrowRight, ShieldCheck, CheckSquare, CalendarRange
+  ArrowRight, ShieldCheck, CheckSquare, CalendarRange, Palmtree, Coffee
 } from 'lucide-react';
+import { toast, Toaster } from 'sonner';
 import { useAttendanceStore } from '@/features/attendance/services/attendance-store';
 import { getAttendanceHealth, calculateSafeSkip } from '@/features/attendance/services/attendance-engine';
 import type { SubjectConfig } from '@/features/attendance/services/attendance-store';
@@ -98,22 +99,58 @@ export default function DashboardPage() {
     overallStats,
     isBeforeStartDate,
     setLectureStatus,
+    setBulkLectureStatus,
     events,
     isHydrated,
   } = useAttendanceStore();
 
   const now = new Date();
   const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-  const todayDay = DAYS[now.getDay()];
   const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const [selectedDate, setSelectedDate] = useState(todayDate);
+
+  const activeDateObj = new Date(`${selectedDate}T12:00:00`);
+  const activeDay = DAYS[activeDateObj.getDay()];
+  const isTodaySelected = selectedDate === todayDate;
 
   const todayLectures = useMemo(
     () =>
       lectures
-        .filter((l) => l.date === todayDate)
+        .filter((l) => l.date === selectedDate)
         .sort((a, b) => a.startTime.localeCompare(b.startTime)),
-    [lectures, todayDate]
+    [lectures, selectedDate]
   );
+
+  const isAllBunkDay =
+    todayLectures.length > 0 &&
+    todayLectures.every((l) => l.status === 'CONDUCTED' && l.attendance === 'ABSENT');
+  const isAllHoliday =
+    todayLectures.length > 0 &&
+    todayLectures.every((l) => l.status === 'HOLIDAY');
+
+  const handleBunkDay = () => {
+    if (todayLectures.length === 0) return;
+    const ids = todayLectures.map((l) => l.id);
+    if (isAllBunkDay) {
+      setBulkLectureStatus(ids, 'SCHEDULED', null);
+      toast.info(`Cleared bunk day for ${fmtDate(selectedDate)}.`);
+    } else {
+      setBulkLectureStatus(ids, 'CONDUCTED', 'ABSENT');
+      toast.error(`Bunk day! Marked ${ids.length} ${ids.length === 1 ? 'class' : 'classes'} as Absent.`);
+    }
+  };
+
+  const handleHolidayDay = () => {
+    if (todayLectures.length === 0) return;
+    const ids = todayLectures.map((l) => l.id);
+    if (isAllHoliday) {
+      setBulkLectureStatus(ids, 'SCHEDULED', null);
+      toast.info(`Removed holiday mark for ${fmtDate(selectedDate)}.`);
+    } else {
+      setBulkLectureStatus(ids, 'HOLIDAY', null);
+      toast.success(`Holiday! Marked ${ids.length} ${ids.length === 1 ? 'class' : 'classes'} as Holiday.`);
+    }
+  };
 
   const recentLectures = useMemo(
     () => lectures.filter((l) => l.status !== 'SCHEDULED').slice(0, 5),
@@ -251,6 +288,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <Toaster position="top-center" richColors />
       {/* Welcome Header */}
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
@@ -340,15 +378,61 @@ export default function DashboardPage() {
           
           {/* Today's Schedule */}
           <div className="rounded-xl overflow-hidden border border-border bg-card">
-            <div className="px-5 py-4 flex items-center justify-between border-b border-border bg-muted/20">
-              <h3 className="font-semibold text-foreground text-sm">Today&apos;s Class Schedule</h3>
-              <span className="text-xs text-muted-foreground">{todayDay}</span>
+            <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20">
+              <div className="flex items-center gap-2.5">
+                <h3 className="font-semibold text-foreground text-sm">
+                  {isTodaySelected ? "Today's Class Schedule" : `Schedule · ${fmtDate(selectedDate)}`}
+                </h3>
+                <span className="text-[11px] font-medium text-muted-foreground">{activeDay}</span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => {
+                    if (e.target.value) setSelectedDate(e.target.value);
+                  }}
+                  aria-label="Select date to mark bunk day or holiday"
+                  className="px-2.5 py-1 text-xs rounded-lg border border-border bg-secondary text-foreground focus:outline-none focus:border-foreground transition-colors"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleBunkDay}
+                  disabled={todayLectures.length === 0}
+                  title={isAllBunkDay ? 'Click to undo bunk day' : 'Mark all classes on this date as Absent'}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isAllBunkDay
+                      ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                      : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25 hover:bg-rose-500/20'
+                  }`}
+                >
+                  <Coffee size={13} />
+                  {isAllBunkDay ? 'Bunked ✓' : 'Bunk Day'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleHolidayDay}
+                  disabled={todayLectures.length === 0}
+                  title={isAllHoliday ? 'Click to remove holiday mark' : 'Mark all classes on this date as Holiday'}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isAllHoliday
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 hover:bg-amber-500/20'
+                  }`}
+                >
+                  <Palmtree size={13} />
+                  {isAllHoliday ? 'Holiday ✓' : 'Holiday'}
+                </button>
+              </div>
             </div>
             
             <div className="divide-y divide-border">
               {todayLectures.length === 0 ? (
                 <div className="px-5 py-8 text-center text-sm text-muted-foreground">
-                  No lectures scheduled for today.
+                  No lectures scheduled for {isTodaySelected ? 'today' : fmtDate(selectedDate)}.
                 </div>
               ) : (
                 todayLectures.map((lecture, idx) => {
@@ -412,6 +496,17 @@ export default function DashboardPage() {
                         >
                           Cancelled
                         </button>
+
+                        {/* Holiday Badge / Toggle */}
+                        {lecture.status === 'HOLIDAY' && (
+                          <button
+                            onClick={() => setLectureStatus(lecture.id, 'SCHEDULED', null)}
+                            className="px-3 py-1.5 text-xs font-semibold rounded-lg border bg-amber-600 text-white border-amber-600 shadow-sm transition-all"
+                            title="Click to remove holiday status"
+                          >
+                            Holiday
+                          </button>
+                        )}
                       </div>
                     </div>
                   );

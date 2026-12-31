@@ -920,6 +920,20 @@ export function useAttendanceStore() {
     },
 
     /**
+     * Atomically updates status/attendance for multiple lectures in a single write
+     * (used by Bunk Day and Holiday day actions).
+     */
+    setBulkLectureStatus(lectureIds: string[], status: LectureStatus, attendance: AttendanceStatus | null) {
+      if (lectureIds.length === 0) return;
+      const idSet = new Set(lectureIds);
+      const next = parsed.overrides.filter(override => !idSet.has(override.lectureId));
+      for (const lectureId of lectureIds) {
+        next.push({ lectureId, status, attendance: status === 'CONDUCTED' ? attendance : null });
+      }
+      writeJson(ATTENDANCE_KEY, next);
+    },
+
+    /**
      * Edits any fields of a historical lecture record.
      * This creates or updates an override entry for the lecture.
      * All downstream stats (attendance %, analytics, etc.) recalculate automatically
