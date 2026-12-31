@@ -6,6 +6,7 @@ import type { EmailOtpType } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { loadStateFromSupabase } from '@/shared/lib/supabase-service';
 import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { AcadexLogo } from '@/shared/components/AcadexLogo';
 
 function AuthCallbackContent() {
   const router = useRouter();
@@ -103,14 +104,7 @@ function AuthCallbackContent() {
 
   return (
     <div className="w-full max-w-sm space-y-6 bg-card p-8 rounded-2xl border border-border shadow-lg text-center">
-      <img
-        src="/icons/acadex-logo.png"
-        alt="Acadex Logo"
-        width={48}
-        height={48}
-        referrerPolicy="no-referrer"
-        className="w-12 h-12 rounded-xl object-cover mx-auto border border-border/60"
-      />
+      <AcadexLogo size={48} className="w-12 h-12 rounded-xl mx-auto border border-border/60" />
 
       {status === 'loading' && (
         <div className="space-y-4">
@@ -170,14 +164,7 @@ export default function AuthCallbackPage() {
       <Suspense
         fallback={
           <div className="w-full max-w-sm space-y-6 bg-card p-8 rounded-2xl border border-border shadow-lg text-center">
-            <img
-              src="/icons/acadex-logo.png"
-              alt="Acadex Logo"
-              width={48}
-              height={48}
-              referrerPolicy="no-referrer"
-              className="w-12 h-12 rounded-xl object-cover mx-auto border border-border/60"
-            />
+            <AcadexLogo size={48} className="w-12 h-12 rounded-xl mx-auto border border-border/60" />
             <div className="space-y-4">
               <div className="flex items-center justify-center gap-2">
                 <Loader2 className="animate-spin text-primary" size={24} />

@@ -21,8 +21,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
-      { url: "/icons/icon-192x192.png", type: "image/png", sizes: "192x192" },
-      { url: "/icons/icon-512x512.png", type: "image/png", sizes: "512x512" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
     ],
     shortcut: "/favicon.ico",
     apple: [
@@ -37,7 +36,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Acadex - Academic Management Platform",
     description: "Advanced attendance analyzer and automated scheduler",
-    images: ["/icons/icon-512x512.png"],
+    images: ["/icon.png"],
   },
 };
 

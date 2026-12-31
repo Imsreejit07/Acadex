@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { toast, Toaster } from 'sonner';
 import { Loader2 } from 'lucide-react';
+import { AcadexLogo } from '@/shared/components/AcadexLogo';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -100,14 +101,7 @@ export default function LoginPage() {
 
       <div className="w-full max-w-sm space-y-6 bg-card p-8 rounded-2xl border border-border shadow-md">
         <div className="text-center space-y-2">
-          <img
-            src="/icons/acadex-logo.png"
-            alt="Acadex Logo"
-            width={44}
-            height={44}
-            referrerPolicy="no-referrer"
-            className="w-11 h-11 rounded-xl object-cover mx-auto border border-border/60"
-          />
+          <AcadexLogo size={44} className="w-11 h-11 rounded-xl mx-auto border border-border/60" />
           <h1 className="text-2xl font-bold text-foreground tracking-tight">
             Acadex
           </h1>

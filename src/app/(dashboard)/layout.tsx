@@ -25,6 +25,7 @@ import {
 
 import { useAttendanceStore, initializeSqliteState, savePreference } from '@/features/attendance/services/attendance-store';
 import { supabase, isSupabaseConfigured } from '@/shared/lib/supabase';
+import { AcadexLogo } from '@/shared/components/AcadexLogo';
 
 
 const NAV_ITEMS = [
@@ -88,14 +89,7 @@ function Sidebar({
           style={{ borderBottom: '1px solid var(--sidebar-border)' }}
         >
           <div className="flex items-center gap-2.5">
-            <img
-              src="/icons/acadex-logo.png"
-              alt="Acadex Logo"
-              width={32}
-              height={32}
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-xl object-cover border border-border/60 shrink-0"
-            />
+            <AcadexLogo size={32} className="w-8 h-8 rounded-xl border border-border/60" />
             <span className="font-bold text-foreground text-sm tracking-wide">Acadex</span>
           </div>
           <button
