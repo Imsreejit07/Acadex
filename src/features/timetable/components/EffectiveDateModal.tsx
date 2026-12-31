@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Calendar, AlertTriangle, ChevronRight, X, Clock, History } from 'lucide-react';
 import type { TimetableVersion } from '@/features/attendance/services/attendance-store';
 
@@ -48,23 +48,20 @@ export default function EffectiveDateModal({
   // Default to tomorrow for revisions (today is already covered by existing version)
   const defaultDate = isFirstVersion ? todayStr() : tomorrowStr();
   const [selectedDate, setSelectedDate] = useState(defaultDate);
-  const [error, setError] = useState('');
 
   // Calculate which version would be affected / closed
   const currentActiveVersion = currentVersions.find(v => v.status === 'ACTIVE' && v.effectiveUntil === null);
 
   // Validate: effective date must be from tomorrow onward for revisions (or match active version if active version starts tomorrow)
-  useEffect(() => {
-    if (!latestVersion) { setError(''); return; }
+  let error = '';
+  if (latestVersion) {
     const minAllowed = tomorrowStr();
     if (selectedDate < minAllowed && selectedDate < latestVersion.effectiveFrom) {
-      setError(`Effective date must be from tomorrow (${formatDisplayDate(minAllowed)}) onward to protect historical logs.`);
+      error = `Effective date must be from tomorrow (${formatDisplayDate(minAllowed)}) onward to protect historical logs.`;
     } else if (selectedDate < latestVersion.effectiveFrom) {
-      setError(`Effective date cannot be prior to Version ${latestVersion.versionNumber}'s start date (${formatDisplayDate(latestVersion.effectiveFrom)}).`);
-    } else {
-      setError('');
+      error = `Effective date cannot be prior to Version ${latestVersion.versionNumber}'s start date (${formatDisplayDate(latestVersion.effectiveFrom)}).`;
     }
-  }, [selectedDate, latestVersion]);
+  }
 
   const handleConfirm = () => {
     if (error) return;

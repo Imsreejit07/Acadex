@@ -50,7 +50,7 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
    - The `/auth/callback` page exchanges the code for an active Supabase session.
    - It hydrates user data from the database (`loadStateFromSupabase()`).
    - It checks whether the user has completed onboarding / has an active semester.
-   - It automatically routes the user directly into `/dashboard` (or `/dashboard/onboarding` for new users).
+   - It automatically routes the user directly into `/dashboard` (or `/onboarding` for new users).
 
 ---
 

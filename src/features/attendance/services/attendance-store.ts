@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore, useState, useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
 import {
   aggregateAttendanceStats,
   calculateAttendance,
@@ -386,7 +386,7 @@ function getSnapshot() {
     return saved.timetableEntries || [];
   })();
 
-  let onboarding: OnboardingData = {
+  const onboarding: OnboardingData = {
     ...defaultData,
     ...saved,
     subjects: saved.subjects?.length ? saved.subjects : defaultData.subjects,
@@ -394,7 +394,7 @@ function getSnapshot() {
     timetableVersions: versions,
   };
 
-  let overrides = readJson<AttendanceOverride[]>(ATTENDANCE_KEY, []);
+  const overrides = readJson<AttendanceOverride[]>(ATTENDANCE_KEY, []);
 
   const events = readJson<AcademicEvent[]>('academic_events', []);
   const holidays = readJson<Holiday[]>('holidays_list', []);
@@ -1076,11 +1076,10 @@ export function useAttendanceStore() {
   };
 }
 
+const emptyMountSubscribe = () => () => {};
+
 export function useHydratedStore() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(emptyMountSubscribe, () => true, () => false);
 
   const store = useAttendanceStore();
   const isFullyHydrated = mounted && store.isHydrated;

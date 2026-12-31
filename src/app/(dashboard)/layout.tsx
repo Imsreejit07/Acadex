@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 
 import { useAttendanceStore, initializeSqliteState, savePreference } from '@/features/attendance/services/attendance-store';
-import { supabase } from '@/shared/lib/supabase';
+import { supabase, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 
 const NAV_ITEMS = [
@@ -160,9 +160,13 @@ function Sidebar({
                 // Clear all local state
                 const keys = ['onboarding_data', 'attendance_overrides', 'academic_events', 'holidays_list', 'extra_classes', 'rescheduled_classes', 'attendance_credits', 'supabase_semester_id'];
                 keys.forEach(k => localStorage.removeItem(k));
-                // Sign out from Supabase
-                await supabase.auth.signOut();
-                window.location.href = '/login';
+                // Sign out from Supabase if configured
+                if (isSupabaseConfigured) {
+                  await supabase.auth.signOut();
+                  window.location.href = '/login';
+                } else {
+                  window.location.href = '/onboarding';
+                }
               }}
               title="Sign Out"
               className="p-2 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-secondary transition-colors shrink-0"

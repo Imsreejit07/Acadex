@@ -464,7 +464,7 @@ export default function HistoryPage() {
                   <label className="text-xs text-muted-foreground font-medium block mb-1">Component Type</label>
                   <select
                     value={customComponent}
-                    onChange={e => setCustomComponent(e.target.value as any)}
+                    onChange={e => setCustomComponent(e.target.value as ComponentType)}
                     className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none"
                   >
                     <option value="THEORY">Theory</option>
@@ -507,7 +507,7 @@ export default function HistoryPage() {
                 <label className="text-xs text-muted-foreground font-medium block mb-1">Record Status</label>
                 <select
                   value={customStatus}
-                  onChange={e => setCustomStatus(e.target.value as any)}
+                  onChange={e => setCustomStatus(e.target.value as 'CONDUCTED' | 'CANCELLED' | 'HOLIDAY')}
                   className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none"
                 >
                   <option value="CONDUCTED">Conducted (Class Took Place)</option>
@@ -521,7 +521,7 @@ export default function HistoryPage() {
                   <label className="text-xs text-muted-foreground font-medium block mb-1">Your Attendance</label>
                   <select
                     value={customAttendance}
-                    onChange={e => setCustomAttendance(e.target.value as any)}
+                    onChange={e => setCustomAttendance(e.target.value as 'PRESENT' | 'ABSENT' | 'MEDICAL_LEAVE' | 'DUTY_LEAVE')}
                     className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none"
                   >
                     <option value="PRESENT">Present</option>

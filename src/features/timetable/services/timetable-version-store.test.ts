@@ -266,7 +266,7 @@ describe('migrateOverrideKeys', () => {
       },
     ];
     const result = migrateOverrideKeys(overrides, versions);
-    expect((result[0] as any).notesOverride).toBe('faculty absent');
+    expect((result[0] as { notesOverride?: string }).notesOverride).toBe('faculty absent');
     expect(result[0].attendance).toBe('ABSENT');
   });
 

@@ -13,7 +13,7 @@
  * - On write: update localStorage first, then sync to Supabase
  */
 
-import { supabase } from './supabase';
+import { supabase, isSupabaseConfigured } from './supabase';
 import type {
   OnboardingData,
   AttendanceOverride,
@@ -53,6 +53,7 @@ export interface SupabaseSubject {
 // ─── Helper: get current user ───────────────────────────────────────────────
 
 export async function getCurrentUser() {
+  if (!isSupabaseConfigured) return null;
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
   return data.user;
@@ -165,6 +166,7 @@ export async function loadMetaData(semesterId: string): Promise<Record<string, u
  * Called once on app initialization to sync from the cloud.
  */
 export async function loadStateFromSupabase(): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
   try {
     const semester = await getActiveSemester();
     if (!semester) return false;
@@ -277,6 +279,7 @@ export async function saveStateToSupabase(state: {
   rescheduledClasses: RescheduledClass[];
   attendanceCredits: AttendanceCredit[];
 }): Promise<void> {
+  if (!isSupabaseConfigured) return;
   try {
     const user = await getCurrentUser();
     if (!user) return;
@@ -411,6 +414,10 @@ export async function saveStateToSupabase(state: {
 export async function archiveActiveSemester(): Promise<void> {
   const semesterId = localStorage.getItem('supabase_semester_id');
   if (!semesterId) return;
+  if (!isSupabaseConfigured) {
+    localStorage.removeItem('supabase_semester_id');
+    return;
+  }
 
   await supabase
     .from('semesters')

@@ -1,20 +1,32 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { CheckCircle, AlertTriangle, RefreshCw, Cpu, Eye, EyeOff, Key, ShieldCheck, XCircle } from 'lucide-react';
+import { useState, useSyncExternalStore } from 'react';
+import { CheckCircle, AlertTriangle, RefreshCw, Eye, EyeOff, Key, ShieldCheck, XCircle, Archive } from 'lucide-react';
 import { useAttendanceStore, savePreference, showNativeNotification } from '@/features/attendance/services/attendance-store';
+import EndSemesterModal from '@/features/semester/components/EndSemesterModal';
 import { toast, Toaster } from 'sonner';
 
+function subscribeStorage(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener('attendance-tool-store-change', callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener('attendance-tool-store-change', callback);
+  };
+}
+
 function GeminiKeyCard() {
-  const [apiKey, setApiKey] = useState('');
+  const savedApiKey = useSyncExternalStore(
+    subscribeStorage,
+    () => localStorage.getItem('custom_gemini_api_key') || '',
+    () => ''
+  );
+  const [draftApiKey, setDraftApiKey] = useState<string | null>(null);
+  const apiKey = draftApiKey ?? savedApiKey;
+  const setApiKey = (val: string) => setDraftApiKey(val);
   const [showKey, setShowKey] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<{ success: boolean; message: string } | null>(null);
-
-  useEffect(() => {
-    const savedKey = localStorage.getItem('custom_gemini_api_key') || '';
-    setApiKey(savedKey);
-  }, []);
 
   const handleValidateKey = async () => {
     if (!apiKey.trim()) {
@@ -226,31 +238,42 @@ function GeminiKeyCard() {
 export default function SettingsPage() {
   const { onboarding, setOnboarding } = useAttendanceStore();
 
-  const [userName, setUserName] = useState(onboarding.userName || '');
-  const [semesterName, setSemesterName] = useState(onboarding.semesterName || '');
-  const [academicYear, setAcademicYear] = useState(onboarding.academicYear || '');
-  const [startDate, setStartDate] = useState(onboarding.startDate || '');
+  const [draft, setDraft] = useState<{
+    userName?: string;
+    semesterName?: string;
+    academicYear?: string;
+    startDate?: string;
+  }>({});
   const [saved, setSaved] = useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [showEndSemesterModal, setShowEndSemesterModal] = useState(false);
 
-  // Sync state when onboarding data changes (e.g., from store events)
-  useEffect(() => {
-    setUserName(onboarding.userName || '');
-    setSemesterName(onboarding.semesterName || '');
-    setAcademicYear(onboarding.academicYear || '');
-    setStartDate(onboarding.startDate || '');
-  }, [onboarding.userName, onboarding.semesterName, onboarding.academicYear, onboarding.startDate]);
+  const userName = draft.userName ?? onboarding.userName ?? '';
+  const semesterName = draft.semesterName ?? onboarding.semesterName ?? '';
+  const academicYear = draft.academicYear ?? onboarding.academicYear ?? '';
+  const startDate = draft.startDate ?? onboarding.startDate ?? '';
 
-  // Track unsaved changes
-  useEffect(() => {
-    const changed =
-      userName !== (onboarding.userName || '') ||
-      semesterName !== (onboarding.semesterName || '') ||
-      academicYear !== (onboarding.academicYear || '') ||
-      startDate !== (onboarding.startDate || '');
-    setHasUnsavedChanges(changed);
-    if (changed) setSaved(false);
-  }, [userName, semesterName, academicYear, startDate, onboarding]);
+  const setUserName = (val: string) => {
+    setDraft((prev) => ({ ...prev, userName: val }));
+    setSaved(false);
+  };
+  const setSemesterName = (val: string) => {
+    setDraft((prev) => ({ ...prev, semesterName: val }));
+    setSaved(false);
+  };
+  const setAcademicYear = (val: string) => {
+    setDraft((prev) => ({ ...prev, academicYear: val }));
+    setSaved(false);
+  };
+  const setStartDate = (val: string) => {
+    setDraft((prev) => ({ ...prev, startDate: val }));
+    setSaved(false);
+  };
+
+  const hasUnsavedChanges =
+    userName !== (onboarding.userName || '') ||
+    semesterName !== (onboarding.semesterName || '') ||
+    academicYear !== (onboarding.academicYear || '') ||
+    startDate !== (onboarding.startDate || '');
 
   const handleSave = () => {
     // Save via the store (which writes to localStorage and dispatches event)
@@ -258,8 +281,8 @@ export default function SettingsPage() {
     setOnboarding(updatedOnboarding);
     savePreference('onboarding_data', JSON.stringify(updatedOnboarding));
 
+    setDraft({});
     setSaved(true);
-    setHasUnsavedChanges(false);
     showNativeNotification('Settings Saved', 'Your Acadex profile details were successfully updated.');
     setTimeout(() => setSaved(false), 3000);
   };
@@ -391,8 +414,8 @@ export default function SettingsPage() {
                   URL.revokeObjectURL(url);
                   showNativeNotification('Export Complete', 'Your Acadex data backup was successfully exported.');
                   toast.success('Backup exported successfully!');
-                } catch (e: any) {
-                  toast.error('Failed to export backup: ' + e.message);
+                } catch (e: unknown) {
+                  toast.error('Failed to export backup: ' + (e instanceof Error ? e.message : String(e)));
                 }
               }}
             >
@@ -452,8 +475,8 @@ export default function SettingsPage() {
                       setTimeout(() => {
                         window.location.reload();
                       }, 1500);
-                    } catch (err: any) {
-                      toast.error('Failed to parse backup: ' + err.message);
+                    } catch (err: unknown) {
+                      toast.error('Failed to parse backup: ' + (err instanceof Error ? err.message : String(err)));
                     }
                   };
                   reader.readAsText(file);
@@ -466,6 +489,24 @@ export default function SettingsPage() {
                 Import
               </button>
             </div>
+          </div>
+
+          <div className="h-px bg-border" />
+
+          {/* End Semester */}
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">End Semester</p>
+              <p className="text-xs text-muted-foreground">Archive this semester and start fresh with a new timetable</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowEndSemesterModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium text-amber-600 dark:text-amber-400 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 transition-colors shrink-0"
+            >
+              <Archive size={14} />
+              End Semester
+            </button>
           </div>
 
           <div className="h-px bg-border" />
@@ -510,6 +551,15 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+
+      {showEndSemesterModal && (
+        <EndSemesterModal
+          semesterName={onboarding.semesterName || 'Current Semester'}
+          academicYear={onboarding.academicYear}
+          userName={onboarding.userName}
+          onClose={() => setShowEndSemesterModal(false)}
+        />
+      )}
     </div>
   );
 }

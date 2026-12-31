@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { 
   AlertTriangle, CheckCircle, XCircle, Clock, Sparkles, 
@@ -85,12 +85,11 @@ function getSubjectColor(subject: SubjectConfig, index: number): string {
   return subject.color || SUBJECT_COLORS[index % SUBJECT_COLORS.length];
 }
 
-export default function DashboardPage() {
-  const [mounted, setMounted] = useState(false);
+const emptySubscribe = () => () => {};
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+export default function DashboardPage() {
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const [currentMs] = useState(() => Date.now());
 
   const {
     onboarding,
@@ -159,11 +158,11 @@ export default function DashboardPage() {
       ? new Date(`${endExam.dueDate}T23:59:59`).getTime()
       : start + (120 * 24 * 60 * 60 * 1000);
 
-    const current = Date.now();
+    const current = currentMs;
     if (current < start) return 0;
     if (current > end) return 100;
     return Math.round(((current - start) / (end - start)) * 100);
-  }, [onboarding.startDate, events]);
+  }, [onboarding.startDate, events, currentMs]);
 
   // Countdowns
   const countdowns = useMemo(() => {

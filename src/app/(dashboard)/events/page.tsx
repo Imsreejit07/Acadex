@@ -190,7 +190,7 @@ export default function AcademicEventsPage() {
               <select
                 value={scope}
                 onChange={e => {
-                  const val = e.target.value as any;
+                  const val = e.target.value as 'Subject Specific' | 'Semester Wide';
                   setScope(val);
                   if (val === 'Semester Wide') {
                     setSubjectName('Semester-wide');
@@ -242,7 +242,7 @@ export default function AcademicEventsPage() {
               <select
                 value={type}
                 onChange={e => {
-                  const val = e.target.value as any;
+                  const val = e.target.value as AcademicEvent['type'];
                   setType(val);
                   const semesterWideTypes = [
                     'Mid Semester Exam', 'End Semester Exam', 'Holiday', 
@@ -334,7 +334,7 @@ export default function AcademicEventsPage() {
               <label className="text-xs text-muted-foreground font-medium block mb-1">Priority</label>
               <select
                 value={priority}
-                onChange={e => setPriority(e.target.value as any)}
+                onChange={e => setPriority(e.target.value as AcademicEvent['priority'])}
                 className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none"
               >
                 <option value="Low">Low</option>

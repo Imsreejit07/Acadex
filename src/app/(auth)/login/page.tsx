@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { supabase } from '@/shared/lib/supabase';
+import Link from 'next/link';
+import { supabase, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { toast, Toaster } from 'sonner';
 import { Loader2, GraduationCap } from 'lucide-react';
 
@@ -17,15 +18,38 @@ export default function LoginPage() {
       return;
     }
 
-    if (!supabase) {
-      toast.error('Supabase is not configured. Please check your env variables.');
+    if (!supabase || !isSupabaseConfigured) {
+      const localName = email.split('@')[0] || 'Student';
+      const existing = localStorage.getItem('onboarding_data');
+      const parsed = existing ? JSON.parse(existing) : null;
+      const target = parsed?.subjects?.length > 0 ? '/dashboard' : '/onboarding';
+      if (!parsed) {
+        localStorage.setItem(
+          'onboarding_data',
+          JSON.stringify({
+            userName: localName,
+            semesterName: '',
+            academicYear: '',
+            startDate: '',
+            subjects: [],
+            timetableEntries: [],
+            onboardingCompletedAt: '',
+            midSemesterBackfilled: false,
+          })
+        );
+      }
+      window.dispatchEvent(new Event('attendance-tool-store-change'));
+      toast.success('Signed in locally (cloud sync is not configured).');
+      setTimeout(() => {
+        window.location.href = target;
+      }, 600);
       return;
     }
 
     setIsLoading(true);
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
@@ -33,7 +57,10 @@ export default function LoginPage() {
 
       toast.success('Logged in successfully!');
 
-      const fullName = data.user?.user_metadata?.full_name || data.user?.email?.split('@')[0] || 'User';
+      const fullName =
+        data.user?.user_metadata?.full_name ||
+        data.user?.email?.split('@')[0] ||
+        'User';
       const existing = localStorage.getItem('onboarding_data');
       const parsed = existing ? JSON.parse(existing) : null;
       if (!parsed || !parsed.subjects || parsed.subjects.length === 0) {
@@ -55,11 +82,13 @@ export default function LoginPage() {
       }
       window.dispatchEvent(new Event('attendance-tool-store-change'));
 
+      const target = parsed?.subjects?.length > 0 ? '/dashboard' : '/onboarding';
       setTimeout(() => {
-        window.location.href = '/dashboard';
-      }, 1500);
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to sign in');
+        window.location.href = target;
+      }, 1000);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to sign in';
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
@@ -68,7 +97,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4 bg-background text-foreground">
       <Toaster position="top-center" richColors />
-      
+
       <div className="w-full max-w-sm space-y-6 bg-card p-8 rounded-2xl border border-border shadow-md">
         <div className="text-center space-y-2">
           <div className="w-10 h-10 rounded-xl bg-secondary border border-border flex items-center justify-center mx-auto">
@@ -127,7 +156,7 @@ export default function LoginPage() {
 
         <p className="text-center text-xs text-muted-foreground">
           Don&apos;t have an account?{' '}
-          <a href="/signup" className="text-foreground hover:underline font-bold">Sign up</a>
+          <Link href="/signup" className="text-foreground hover:underline font-bold">Sign up</Link>
         </p>
       </div>
     </div>

@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { supabase } from '@/shared/lib/supabase';
+import type { EmailOtpType } from '@supabase/supabase-js';
+import { supabase, isSupabaseConfigured } from '@/shared/lib/supabase';
 import { loadStateFromSupabase } from '@/shared/lib/supabase-service';
 import { GraduationCap, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
@@ -15,85 +16,85 @@ function AuthCallbackContent() {
   useEffect(() => {
     async function handleAuthCallback() {
       try {
-        console.log('[Acadex Auth Callback] Processing email verification callback...');
-        
-        if (!supabase) {
-          throw new Error('Supabase client is not initialized.');
+        if (!supabase || !isSupabaseConfigured) {
+          const savedOnboarding = localStorage.getItem('onboarding_data');
+          const hasOnboarded = savedOnboarding ? (JSON.parse(savedOnboarding)?.subjects?.length ?? 0) > 0 : false;
+          setStatus('success');
+          router.replace(hasOnboarded ? '/dashboard' : '/onboarding');
+          return;
         }
 
-        // 1. Check for PKCE exchange code in URL search parameters
-        const code = searchParams?.get('code');
         const errorDescription = searchParams?.get('error_description');
-
         if (errorDescription) {
           throw new Error(errorDescription);
         }
 
+        const code = searchParams?.get('code');
+        const tokenHash = searchParams?.get('token_hash');
+        const type = searchParams?.get('type') as EmailOtpType | null;
+
         if (code) {
-          console.log('[Acadex Auth Callback] Exchanging authorization code for session...');
           const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
           if (exchangeError) {
             console.warn('[Acadex Auth Callback] Code exchange error:', exchangeError.message);
-            // Fall through to session check in case user is already authenticated
+          }
+        } else if (tokenHash && type) {
+          const { error: verifyError } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type,
+          });
+          if (verifyError) {
+            console.warn('[Acadex Auth Callback] OTP verification error:', verifyError.message);
           }
         }
 
-        // 2. Fetch active authenticated session
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
 
-        if (sessionError) {
-          throw sessionError;
-        }
-
-        if (!session) {
-          // Double check with getUser() as fallback
+        let activeUserId = session?.user.id || '';
+        if (!activeUserId) {
           const { data: { user } } = await supabase.auth.getUser();
           if (!user) {
             throw new Error('Could not establish an authenticated session. The verification link may have expired or already been used.');
           }
+          activeUserId = user.id;
         }
 
-        console.log('[Acadex Auth Callback] Authentication verified successfully.');
         setStatus('success');
 
-        // 3. Hydrate state from cloud database
         const hydrated = await loadStateFromSupabase();
-        
-        // 4. Check if active semester exists
         const { data: semData } = await supabase
           .from('semesters')
           .select('id')
-          .eq('user_id', session?.user.id || '')
+          .eq('user_id', activeUserId)
           .eq('status', 'ACTIVE')
           .maybeSingle();
 
-        const targetPath = (semData || hydrated) ? '/dashboard' : '/dashboard/onboarding';
+        const targetPath = semData || hydrated ? '/dashboard' : '/onboarding';
 
-        // 5. Smooth redirect after success feedback
         setTimeout(() => {
           router.replace(targetPath);
-        }, 1200);
+        }, 1000);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'An unexpected error occurred during email verification.';
 
-      } catch (err: any) {
-        console.error('[Acadex Auth Callback] Verification error:', err?.message || err);
-        
-        // Final fallback safeguard: if user is logged in despite callback error, proceed into app
-        try {
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            console.log('[Acadex Auth Callback] Fallback: User active session detected despite callback warning. Continuing to dashboard...');
-            setStatus('success');
-            setTimeout(() => {
-              router.replace('/dashboard');
-            }, 1000);
-            return;
+        if (supabase && isSupabaseConfigured) {
+          try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+              setStatus('success');
+              setTimeout(() => {
+                router.replace('/dashboard');
+              }, 1000);
+              return;
+            }
+          } catch {
+            // Ignore fallback error
           }
-        } catch {
-          // Ignore fallback error
         }
 
         setStatus('error');
-        setErrorMessage(err?.message || 'An unexpected error occurred during email verification.');
+        setErrorMessage(msg);
       }
     }
 
@@ -125,7 +126,7 @@ function AuthCallbackContent() {
           </div>
           <h2 className="text-lg font-bold tracking-tight">Email Verified!</h2>
           <p className="text-xs text-muted-foreground">
-            Your account has been successfully verified. Redirecting to your dashboard...
+            Your account has been successfully verified. Redirecting...
           </p>
         </div>
       )}

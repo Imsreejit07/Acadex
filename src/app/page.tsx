@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { supabase } from '@/shared/lib/supabase';
+import { supabase, isSupabaseConfigured } from '@/shared/lib/supabase';
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
@@ -14,7 +14,7 @@ export default function Home() {
       try {
         console.log('[Acadex Root Guard] Checking authenticated user session...');
         const client = supabase;
-        if (!client) {
+        if (!client || !isSupabaseConfigured) {
           const savedOnboarding = localStorage.getItem('onboarding_data');
           const hasOnboarded = savedOnboarding ? JSON.parse(savedOnboarding)?.subjects?.length > 0 : false;
           targetPath = hasOnboarded ? '/dashboard' : '/onboarding';
@@ -50,8 +50,8 @@ export default function Home() {
           console.log('[Acadex Root Guard] No active semester found in database. Navigating to /onboarding');
           targetPath = '/onboarding';
         }
-      } catch (error: any) {
-        console.error('[Acadex Root Guard] Error checking user status:', error?.message || error);
+      } catch (error: unknown) {
+        console.error('[Acadex Root Guard] Error checking user status:', error instanceof Error ? error.message : String(error));
         targetPath = '/login';
       } finally {
         setRedirectPath(targetPath);

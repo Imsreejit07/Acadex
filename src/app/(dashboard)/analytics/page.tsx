@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { 
   TrendingUp, Calendar, AlertCircle, Award, Hourglass, 
@@ -45,12 +45,10 @@ const TOOLTIP_STYLE = {
 
 // ─── Analytics Page ────────────────────────────────────────────────────
 
-export default function AnalyticsPage() {
-  const [mounted, setMounted] = useState(false);
+const emptySubscribe = () => () => {};
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+export default function AnalyticsPage() {
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const { 
     onboarding, lectures, subjectSummaries, overallStats, isBeforeStartDate, 

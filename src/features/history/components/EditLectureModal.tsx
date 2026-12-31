@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { X, Save, AlertTriangle, Pencil, Clock, Calendar, BookOpen, FlaskConical, Layers, Info } from 'lucide-react';
 import type {
   LectureInstance,
@@ -50,42 +50,28 @@ export default function EditLectureModal({ lecture, subjects, onSave, onClose }:
   const [attendance, setAttendance] = useState<AttendanceStatus | null>(lecture.attendance);
   const [notes, setNotes] = useState('');
 
-  const [timeError, setTimeError] = useState('');
-  const [dateChanged, setDateChanged] = useState(false);
-  const [isDirty, setIsDirty] = useState(false);
+  const timeError = startTime && endTime && endTime <= startTime
+    ? 'End time must be after start time.'
+    : '';
+  const dateChanged = date !== lecture.date;
+  const isDirty =
+    subjectName !== lecture.subjectName ||
+    componentType !== lecture.componentType ||
+    date !== lecture.date ||
+    startTime !== lecture.startTime ||
+    endTime !== lecture.endTime ||
+    status !== (lecture.status === 'SCHEDULED' ? 'CONDUCTED' : lecture.status) ||
+    attendance !== lecture.attendance ||
+    notes !== '';
 
-  // Validate time range
-  useEffect(() => {
-    if (startTime && endTime && endTime <= startTime) {
-      setTimeError('End time must be after start time.');
-    } else {
-      setTimeError('');
-    }
-  }, [startTime, endTime]);
-
-  // Track changes
-  useEffect(() => {
-    const changed =
-      subjectName !== lecture.subjectName ||
-      componentType !== lecture.componentType ||
-      date !== lecture.date ||
-      startTime !== lecture.startTime ||
-      endTime !== lecture.endTime ||
-      status !== (lecture.status === 'SCHEDULED' ? 'CONDUCTED' : lecture.status) ||
-      attendance !== lecture.attendance ||
-      notes !== '';
-    setIsDirty(changed);
-    setDateChanged(date !== lecture.date);
-  }, [subjectName, componentType, date, startTime, endTime, status, attendance, notes, lecture]);
-
-  // Clear attendance when status is not CONDUCTED
-  useEffect(() => {
-    if (status !== 'CONDUCTED') {
+  const handleStatusChange = (nextStatus: LectureStatus) => {
+    setStatus(nextStatus);
+    if (nextStatus !== 'CONDUCTED') {
       setAttendance(null);
     } else if (attendance === null) {
       setAttendance('PRESENT');
     }
-  }, [status]);
+  };
 
   const handleSave = () => {
     if (timeError) return;
@@ -255,7 +241,7 @@ export default function EditLectureModal({ lecture, subjects, onSave, onClose }:
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setStatus(opt.value)}
+                  onClick={() => handleStatusChange(opt.value)}
                   className={`py-2.5 px-2 rounded-xl text-xs font-semibold border transition-all text-center ${
                     currentStatus === opt.value
                       ? 'bg-primary text-primary-foreground border-primary shadow-sm'

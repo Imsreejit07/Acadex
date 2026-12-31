@@ -1,15 +1,31 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useSyncExternalStore } from 'react';
 import { 
   FileText, Upload, RefreshCw, ChevronDown, ChevronUp, 
   AlertTriangle, CheckCircle2, XCircle, SkipForward, Clock, Sparkles, Check, FileCheck,
   Settings, Layers, Calendar, Edit3, Plus, Trash2, Key
 } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
-import { useHydratedStore } from '@/features/attendance/services/attendance-store';
-import { rebuildTimetableFromGrid } from '@/lib/timetable-parser';
+import { useHydratedStore, type ComponentType, type TimetableEntry } from '@/features/attendance/services/attendance-store';
+import type {
+  DetectedGrid,
+  SlotDictionary,
+  GroupedBlock,
+  ValidationReport,
+  ParsedSubject,
+  ClassifiedSession,
+} from '@/lib/timetable-parser';
 import EffectiveDateModal from '@/features/timetable/components/EffectiveDateModal';
+
+function subscribeKeyStorage(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener('attendance-tool-store-change', callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener('attendance-tool-store-change', callback);
+  };
+}
 
 type PipelineStep = {
   step: string;
@@ -64,10 +80,10 @@ function DebugPanel({
   groupedBlocks,
   validationReport,
 }: {
-  detectedGrid?: any;
-  slotDictionary?: any;
-  groupedBlocks?: any;
-  validationReport?: any;
+  detectedGrid?: DetectedGrid | null;
+  slotDictionary?: SlotDictionary | null;
+  groupedBlocks?: GroupedBlock[] | null;
+  validationReport?: ValidationReport | null;
 }) {
   const [activeTab, setActiveTab] = useState<'grid' | 'dictionary' | 'blocks' | 'validation'>('grid');
 
@@ -112,20 +128,20 @@ function DebugPanel({
           <div className="space-y-3">
             <p className="text-muted-foreground font-sans">Column Header Bounding:</p>
             <div className="flex flex-wrap gap-2">
-              {detectedGrid?.headers?.map((h: any) => (
+              {detectedGrid?.headers?.map((h) => (
                 <span key={h.colIndex} className="px-2 py-1 rounded bg-secondary border border-border">
                   Col {h.colIndex}: {h.startTime}-{h.endTime} {h.isBreak ? '(Break)' : ''}
                 </span>
               ))}
             </div>
             <p className="text-muted-foreground font-sans pt-2">Raw Grid Row Cells:</p>
-            {detectedGrid?.rows?.map((r: any) => (
+            {detectedGrid?.rows?.map((r) => (
               <div key={r.day} className="space-y-1">
                 <span className="font-bold text-foreground">{r.day}:</span>
                 <div className="flex flex-wrap gap-1.5 pl-2">
-                  {r.cells?.map((c: any, i: number) => (
+                  {r.cells?.map((c, i: number) => (
                     <span key={i} className="px-1.5 py-0.5 rounded bg-secondary/80 border border-border text-[11px]">
-                      Col {c.colIndex} → "{c.rawText}"
+                      Col {c.colIndex} → &ldquo;{c.rawText}&rdquo;
                     </span>
                   ))}
                 </div>
@@ -136,7 +152,7 @@ function DebugPanel({
 
         {activeTab === 'dictionary' && (
           <div className="space-y-1">
-            {slotDictionary?.entries?.map((e: any, i: number) => (
+            {slotDictionary?.entries?.map((e, i: number) => (
               <div key={i} className="flex items-center gap-3 py-1 border-b border-border/50">
                 <span className="font-bold text-primary px-2 py-0.5 rounded bg-primary/10">{e.slotCode}</span>
                 <span className="text-foreground">{e.subjectName}</span>
@@ -148,7 +164,7 @@ function DebugPanel({
 
         {activeTab === 'blocks' && (
           <div className="space-y-1">
-            {groupedBlocks?.map((b: any) => (
+            {groupedBlocks?.map((b) => (
               <div key={b.id} className="py-1 border-b border-border/50 flex items-center justify-between">
                 <div>
                   <span className="font-bold text-foreground">{b.day}</span>: {b.subjectName} ({b.slotCode})
@@ -187,7 +203,7 @@ export default function AnalyzePDFPage() {
   const { onboarding, setOnboarding, timetableVersions, applyNewTimetableVersion } = useHydratedStore();
   const [isUploading, setIsUploading] = useState(false);
   const [showEffectiveModal, setShowEffectiveModal] = useState(false);
-  const [pendingResolvedTimetable, setPendingResolvedTimetable] = useState<any[]>([]);
+  const [pendingResolvedTimetable, setPendingResolvedTimetable] = useState<TimetableEntry[]>([]);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   
   // Timetable setup states
@@ -196,29 +212,23 @@ export default function AnalyzePDFPage() {
   const [manualOverrides, setManualOverrides] = useState<Record<string, string>>({});
 
   // Intermediate Representations for Debug Mode
-  const [detectedGrid, setDetectedGrid] = useState<any>(null);
-  const [slotDictionary, setSlotDictionary] = useState<any>(null);
-  const [groupedBlocks, setGroupedBlocks] = useState<any[]>([]);
-  const [validationReport, setValidationReport] = useState<any>(null);
+  const [detectedGrid, setDetectedGrid] = useState<DetectedGrid | null>(null);
+  const [slotDictionary, setSlotDictionary] = useState<SlotDictionary | null>(null);
+  const [groupedBlocks, setGroupedBlocks] = useState<GroupedBlock[]>([]);
+  const [validationReport, setValidationReport] = useState<ValidationReport | null>(null);
 
   const [pipelineLog, setPipelineLog] = useState<PipelineLog | null>(null);
   const [rawMarkdown, setRawMarkdown] = useState<string | undefined>(undefined);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Controlled state for the custom API key input.
-  // MUST be initialised via useEffect to avoid React hydration error #418.
-  // localStorage does not exist on the server, so direct reads during render
-  // produce different text on SSR vs CSR → React throws a mismatch.
-  const [customApiKeyValue, setCustomApiKeyValue] = useState('');
-  const [hasCustomKey, setHasCustomKey] = useState(false);
-
-  // Sync localStorage → state once the component mounts on the client.
-  useEffect(() => {
-    const val = localStorage.getItem('custom_gemini_api_key') || '';
-    setCustomApiKeyValue(val);
-    setHasCustomKey(!!val);
-  }, []);
+  // Sync localStorage → client state without hydration mismatches or setState-in-effect.
+  const customApiKeyValue = useSyncExternalStore(
+    subscribeKeyStorage,
+    () => localStorage.getItem('custom_gemini_api_key') || '',
+    () => ''
+  );
+  const hasCustomKey = Boolean(customApiKeyValue);
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement> | File) => {
     const file = event instanceof File
@@ -275,7 +285,7 @@ export default function AnalyzePDFPage() {
       }
 
       // Initialize extracted subjects
-      const parsedSubjects: SubjectItem[] = (data.subjects || []).map((s: any, idx: number) => ({
+      const parsedSubjects: SubjectItem[] = (data.subjects || []).map((s: ParsedSubject, idx: number) => ({
         id: Math.random().toString(36).substr(2, 9),
         name: s.name,
         code: s.code || '',
@@ -288,7 +298,7 @@ export default function AnalyzePDFPage() {
       }));
 
       // Initialize extracted slots
-      const parsedEntries: TimetableEntryItem[] = (data.timetableEntries || []).map((e: any) => ({
+      const parsedEntries: TimetableEntryItem[] = (data.timetableEntries || []).map((e: ClassifiedSession) => ({
         id: Math.random().toString(36).substr(2, 9),
         day: e.day,
         subjectName: e.subjectName,
@@ -327,7 +337,7 @@ export default function AnalyzePDFPage() {
     return 'THEORY';
   };
 
-  const handleSubjectFieldChange = (id: string, field: keyof SubjectItem, value: any) => {
+  const handleSubjectFieldChange = (id: string, field: keyof SubjectItem, value: SubjectItem[keyof SubjectItem]) => {
     setSubjects(prev =>
       prev.map(s => (s.id === id ? { ...s, [field]: value } : s))
     );
@@ -420,7 +430,7 @@ export default function AnalyzePDFPage() {
     const resolvedTimetable = entries.map(entry => ({
       day: entry.day,
       subjectName: entry.subjectName,
-      componentType: getResolvedSlotType(entry) as any,
+      componentType: getResolvedSlotType(entry) as ComponentType,
       startTime: entry.startTime,
       endTime: entry.endTime,
     }));
@@ -513,8 +523,6 @@ export default function AnalyzePDFPage() {
             value={customApiKeyValue}
             onChange={(e) => {
               const val = e.target.value.trim();
-              setCustomApiKeyValue(val);
-              setHasCustomKey(!!val);
               if (val) {
                 localStorage.setItem('custom_gemini_api_key', val);
               } else {

@@ -3,12 +3,13 @@
 import { useState, useMemo } from 'react';
 import { 
   Calendar, Clock, Trash2, Plus, Sparkles, BookOpen, 
-  Award, ShieldCheck, HelpCircle, Layers, CalendarDays, RefreshCw, Info, ArrowLeftRight
+  Award, ShieldCheck, HelpCircle, Layers, CalendarDays, RefreshCw, Info, ArrowLeftRight, Archive
 } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { 
   useHydratedStore, Holiday, ExtraClass, RescheduledClass, AttendanceCredit, ComponentType
 } from '@/features/attendance/services/attendance-store';
+import EndSemesterModal from '@/features/semester/components/EndSemesterModal';
 
 export default function SemesterPage() {
   const { 
@@ -22,6 +23,7 @@ export default function SemesterPage() {
   } = useHydratedStore();
 
   const [activeTab, setActiveTab] = useState<'HOLIDAYS' | 'EXTRA_CLASSES' | 'RESCHEDULE' | 'SWAP_SLOTS' | 'CREDITS'>('HOLIDAYS');
+  const [showEndSemesterModal, setShowEndSemesterModal] = useState(false);
 
   // Form states - Holiday
   const [hTitle, setHTitle] = useState('');
@@ -306,15 +308,34 @@ export default function SemesterPage() {
       <Toaster position="top-center" richColors />
 
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <Layers className="text-muted-foreground" />
-          Semester Adjustments
-        </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Configure holidays, log extra sessions, reschedule timetabled classes, or swap master slots permanently.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+            <Layers className="text-muted-foreground" />
+            Semester Adjustments
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Configure holidays, log extra sessions, reschedule timetabled classes, or swap master slots permanently.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowEndSemesterModal(true)}
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
+        >
+          <Archive size={14} />
+          End Semester
+        </button>
       </div>
+
+      {showEndSemesterModal && (
+        <EndSemesterModal
+          semesterName={onboarding.semesterName || 'Current Semester'}
+          academicYear={onboarding.academicYear}
+          userName={onboarding.userName}
+          onClose={() => setShowEndSemesterModal(false)}
+        />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
@@ -357,7 +378,7 @@ export default function SemesterPage() {
                 <select
                   value={hType}
                   onChange={e => {
-                    setHType(e.target.value as any);
+                    setHType(e.target.value as Holiday['type']);
                     if (e.target.value === 'SUBJECT' && subjects.length > 0) setHSubject(subjects[0].name);
                   }}
                   className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none"
@@ -457,7 +478,7 @@ export default function SemesterPage() {
                   <label className="text-xs text-muted-foreground font-medium block mb-1">Component</label>
                   <select
                     value={ecCompType}
-                    onChange={e => setEcCompType(e.target.value as any)}
+                    onChange={e => setEcCompType(e.target.value as ComponentType)}
                     className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none"
                   >
                     <option value="THEORY">Theory</option>
@@ -491,7 +512,7 @@ export default function SemesterPage() {
                 <label className="text-xs text-muted-foreground font-medium block mb-1">Attendance Log</label>
                 <select
                   value={ecAttendance}
-                  onChange={e => setEcAttendance(e.target.value as any)}
+                  onChange={e => setEcAttendance(e.target.value as 'PRESENT' | 'ABSENT' | 'CANCELLED')}
                   className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none"
                 >
                   <option value="PRESENT">Conducted & Present</option>
@@ -597,7 +618,7 @@ export default function SemesterPage() {
                   <label className="text-xs text-muted-foreground font-medium block mb-1">Attendance Log</label>
                   <select
                     value={rcAttendance}
-                    onChange={e => setRcAttendance(e.target.value as any)}
+                    onChange={e => setRcAttendance(e.target.value as 'PRESENT' | 'ABSENT' | 'CANCELLED')}
                     className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none"
                   >
                     <option value="PRESENT">Conducted & Present</option>
