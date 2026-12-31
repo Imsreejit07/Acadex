@@ -61,6 +61,5 @@ server.err
 server.out
 
 # uploaded / generated files
-public/icons/
 *.xlsx
 *.pdf
